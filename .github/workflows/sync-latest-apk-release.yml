@@ -20,18 +20,16 @@ jobs:
             const owner = 'hamzawysat';
             const repo = 'hamzawy-app';
             const siteRepo = 'hamzawy-download';
-            const releaseResponse = await fetch('https://api.github.com/repos/hamzawysat/hamzawy-app/releases/latest', { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'SATVIEW-release-sync' } });
-            if (!releaseResponse.ok) throw new Error(`Could not read latest public APK release: HTTP ${releaseResponse.status}`);
-            const release = await releaseResponse.json();
-            if (release.draft || release.prerelease) {
-              core.info('Latest release is not a stable published release; skipping.');
+            const releaseResponse = await fetch('https://api.github.com/repos/hamzawysat/hamzawy-app/releases?per_page=30', { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'SATVIEW-release-sync' } });
+            if (!releaseResponse.ok) throw new Error(`Could not read public APK releases: HTTP ${releaseResponse.status}`);
+            const releases = await releaseResponse.json();
+            const selected = releases.find(item => !item.draft && !item.prerelease && (item.assets || []).some(asset => asset.name.toLowerCase() === 'hssat.apk' || asset.name.toLowerCase().endsWith('.apk')));
+            if (!selected) {
+              core.info('No stable published release with an APK asset was found; leaving metadata unchanged.');
               return;
             }
-            const apk = (release.assets || []).find(asset => asset.name.toLowerCase() === 'hssat.apk' || asset.name.toLowerCase().endsWith('.apk'));
-            if (!apk) {
-              core.info('Latest release has no APK asset; leaving published metadata unchanged.');
-              return;
-            }
+            const release = selected;
+            const apk = release.assets.find(asset => asset.name.toLowerCase() === 'hssat.apk' || asset.name.toLowerCase().endsWith('.apk'));
             const version = String(release.tag_name || '').replace(/^v/i, '').trim();
             if (!/^\d+\.\d+\.\d+(?:\.\d+)?$/.test(version)) {
               core.setFailed(`Release tag "${release.tag_name}" is not a valid app version.`);
