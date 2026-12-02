@@ -32,7 +32,7 @@ jobs:
               return;
             }
             const version = String(release.tag_name || '').replace(/^v/i, '').trim();
-            if (!/^\\d+\\.\\d+\\.\\d+(?:\\.\\d+)?$/.test(version)) {
+            if (!/^\d+\.\d+\.\d+(?:\.\d+)?$/.test(version)) {
               core.setFailed(`Release tag "${release.tag_name}" is not a valid app version.`);
               return;
             }
@@ -48,7 +48,7 @@ jobs:
             const indexPath = 'index.html';
             const indexFile = await github.rest.repos.getContent({ owner, repo: siteRepo, path: indexPath, ref: 'main' });
             let html = Buffer.from(indexFile.data.content, 'base64').toString('utf8');
-            html = html.replace(/(<div class="status">)[\\s\\S]*?(<\\/div>)/, `$1<i class="dot"></i> الإصدار ${version} متاح الآن للتحميل$2`);
+            html = html.replace(/(<div class="status">)[\s\S]*?(<\/div>)/, `$1<i class="dot"></i> الإصدار ${version} متاح الآن للتحميل$2`);
             html = html.replace(/(<a class="download" href=")[^"]+(" aria-label=")/, `$1${apk.browser_download_url}$2`);
             html = html.replace(/(<a class="release-link" href=")[^"]+(")/, `$1${release.html_url}$2`);
             async function updateIfChanged(path, current, content, message) {
@@ -69,6 +69,6 @@ jobs:
               });
               core.info(`Updated ${path} for release ${version}.`);
             }
-            await updateIfChanged(manifestPath, manifestFile, JSON.stringify(nextManifest, null, 2) + '\\n', `chore: sync APK update manifest to ${version}`);
+            await updateIfChanged(manifestPath, manifestFile, JSON.stringify(nextManifest, null, 2) + '\n', `chore: sync APK update manifest to ${version}`);
             await updateIfChanged(indexPath, indexFile, html, `chore: sync download page to APK ${version}`);
             core.notice(`SATVIEW download metadata synchronized to ${version}.`);
