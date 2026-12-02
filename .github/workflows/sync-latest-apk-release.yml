@@ -20,8 +20,9 @@ jobs:
             const owner = 'hamzawysat';
             const repo = 'hamzawy-app';
             const siteRepo = 'hamzawy-download';
-            const releaseResponse = await github.rest.repos.getLatestRelease({ owner, repo });
-            const release = releaseResponse.data;
+            const releaseResponse = await fetch('https://api.github.com/repos/hamzawysat/hamzawy-app/releases/latest', { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'SATVIEW-release-sync' } });
+            if (!releaseResponse.ok) throw new Error(`Could not read latest public APK release: HTTP ${releaseResponse.status}`);
+            const release = await releaseResponse.json();
             if (release.draft || release.prerelease) {
               core.info('Latest release is not a stable published release; skipping.');
               return;
