@@ -1,0 +1,74 @@
+name: Sync latest Android APK release
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: sync-latest-apk-release
+  cancel-in-progress: false
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Read latest published APK release and sync public download metadata
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            const owner = 'hamzawysat';
+            const repo = 'hamzawy-app';
+            const siteRepo = 'hamzawy-download';
+            const releaseResponse = await github.rest.repos.getLatestRelease({ owner, repo });
+            const release = releaseResponse.data;
+            if (release.draft || release.prerelease) {
+              core.info('Latest release is not a stable published release; skipping.');
+              return;
+            }
+            const apk = (release.assets || []).find(asset => asset.name.toLowerCase() === 'hssat.apk' || asset.name.toLowerCase().endsWith('.apk'));
+            if (!apk) {
+              core.info('Latest release has no APK asset; leaving published metadata unchanged.');
+              return;
+            }
+            const version = String(release.tag_name || '').replace(/^v/i, '').trim();
+            if (!/^\\d+\\.\\d+\\.\\d+(?:\\.\\d+)?$/.test(version)) {
+              core.setFailed(`Release tag "${release.tag_name}" is not a valid app version.`);
+              return;
+            }
+            const manifestPath = 'app-update.json';
+            const manifestFile = await github.rest.repos.getContent({ owner, repo: siteRepo, path: manifestPath, ref: 'main' });
+            const manifest = JSON.parse(Buffer.from(manifestFile.data.content, 'base64').toString('utf8'));
+            const nextManifest = {
+              ...manifest,
+              latestVersion: version,
+              downloadPageUrl: 'https://www.hamzawy-sat.dynv6.net/download',
+              message: manifest.message || 'يتوفر تحديث جديد من تطبيق SATVIEW. حدّث التطبيق للحصول على أحدث المميزات والإصلاحات.'
+            };
+            const indexPath = 'index.html';
+            const indexFile = await github.rest.repos.getContent({ owner, repo: siteRepo, path: indexPath, ref: 'main' });
+            let html = Buffer.from(indexFile.data.content, 'base64').toString('utf8');
+            html = html.replace(/(<div class="status">)[\\s\\S]*?(<\\/div>)/, `$1<i class="dot"></i> الإصدار ${version} متاح الآن للتحميل$2`);
+            html = html.replace(/(<a class="download" href=")[^"]+(" aria-label=")/, `$1${apk.browser_download_url}$2`);
+            html = html.replace(/(<a class="release-link" href=")[^"]+(")/, `$1${release.html_url}$2`);
+            async function updateIfChanged(path, current, content, message) {
+              const encoded = Buffer.from(content, 'utf8').toString('base64');
+              const old = Buffer.from(current.data.content, 'base64').toString('utf8');
+              if (old === content) {
+                core.info(`${path} already matches release ${version}.`);
+                return;
+              }
+              await github.rest.repos.createOrUpdateFileContents({
+                owner,
+                repo: siteRepo,
+                path,
+                message,
+                content: encoded,
+                sha: current.data.sha,
+                branch: 'main'
+              });
+              core.info(`Updated ${path} for release ${version}.`);
+            }
+            await updateIfChanged(manifestPath, manifestFile, JSON.stringify(nextManifest, null, 2) + '\\n', `chore: sync APK update manifest to ${version}`);
+            await updateIfChanged(indexPath, indexFile, html, `chore: sync download page to APK ${version}`);
+            core.notice(`SATVIEW download metadata synchronized to ${version}.`);
