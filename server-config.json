@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "configVersion": 1,
+  "configVersion": 2,
   "apiProtocol": "https",
-  "apiHost": "www.hamzawy-sat.dynv6.net",
+  "apiHost": "hamzawy-backend-v2.vercel.app",
   "apiPort": 443,
   "apiPath": "/api",
   "mediaPath": "/api/store/media"
